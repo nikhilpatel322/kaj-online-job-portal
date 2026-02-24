@@ -55,11 +55,9 @@ export const register = async (req, res) => {
                 profilePhotoUrl = cloudResponse.secure_url;
                 console.log('Cloudinary upload success:', profilePhotoUrl);
             } catch (cloudError) {
-                console.error('Cloudinary upload error:', cloudError);
-                return res.status(500).json({
-                    message: "Failed to upload profile photo to Cloudinary",
-                    success: false
-                });
+                console.error('Cloudinary upload warning (non-blocking):', cloudError.message);
+                // Don't fail registration if Cloudinary is not configured
+                profilePhotoUrl = '';
             }
         }
 
@@ -83,12 +81,11 @@ export const register = async (req, res) => {
             profile: {
                 profilePhoto: profilePhotoUrl,
             },
-            isVerified: false, // Set to false for email verification flow
+            isVerified: true, // Set to true for development (change to false in production for email verification)
             verificationToken
         });
 
-        // Send verification email (disabled until SMTP is fixed)
-       
+        // Send verification email (non-blocking)
         try {
             const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
             await transporter.sendMail({
@@ -104,11 +101,8 @@ export const register = async (req, res) => {
             });
             console.log('Verification email sent to:', email);
         } catch (emailError) {
-            console.error('Email sending error:', emailError);
-            return res.status(500).json({
-                message: "Failed to send verification email, but account created",
-                success: true
-            });
+            console.error('Email sending warning (non-blocking):', emailError.message);
+            // Don't fail registration if email sending fails
         }
         
 
@@ -146,10 +140,13 @@ export const login = async (req, res) => {
         }
 
         if (!user.isVerified) {
-            return res.status(403).json({
-                message: "Please verify your email before logging in",
-                success: false
-            });
+            console.warn('User logging in without email verification:', email);
+            // For development, allow login without verification
+            // In production, uncomment the lines below to enforce verification
+            // return res.status(403).json({
+            //     message: "Please verify your email before logging in",
+            //     success: false
+            // });
         }
 
         const isPasswordMatch = await bcrypt.compare(password, user.password);

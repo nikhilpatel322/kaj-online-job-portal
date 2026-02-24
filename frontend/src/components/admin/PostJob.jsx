@@ -41,6 +41,12 @@ const PostJob = () => {
         e.preventDefault();
         try {
             setLoading(true);
+            
+            // Log form data before submission
+            console.log('=== SUBMITTING JOB FORM ===');
+            console.log('Form Data:', JSON.stringify(input, null, 2));
+            console.log('========================');
+            
             const res = await axios.post(`${JOB_API_END_POINT}/post`, input, {
                 headers: {
                     'Content-Type': 'application/json'
@@ -52,7 +58,33 @@ const PostJob = () => {
                 navigate("/admin/jobs");
             }
         } catch (error) {
-            toast.error(error.response.data.message);
+            console.error('Job posting error:', error);
+            
+            // Better error handling
+            let errorMessage = "An error occurred while posting the job";
+            
+            if (error.response) {
+                // Server responded with error status
+                console.error('Error Response:', error.response.data);
+                errorMessage = error.response.data?.message || 
+                             error.response.data?.error || 
+                             `Error: ${error.response.status} ${error.response.statusText}`;
+                
+                // If missing fields, show them
+                if (error.response.data?.missingFields) {
+                    errorMessage += `\nMissing fields: ${error.response.data.missingFields.join(', ')}`;
+                }
+            } else if (error.request) {
+                // Request made but no response
+                errorMessage = "No response from server. Check if backend is running.";
+                console.error('No response from server:', error.request);
+            } else {
+                // Error in request setup
+                errorMessage = error.message;
+                console.error('Request error:', error.message);
+            }
+            
+            toast.error(errorMessage);
         } finally {
             setLoading(false);
         }
